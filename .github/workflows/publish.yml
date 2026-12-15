@@ -1,0 +1,108 @@
+name: Verify and publish YYStudio
+on:
+  workflow_run:
+    workflows: ["Build YYStudio clients"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Successful build ID on main
+        required: true
+        type: string
+concurrency:
+  group: publish-yystudio
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_ID: ${{ github.event.workflow_run.id || inputs.build_id }}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.guard.outputs.ready }}
+      version: ${{ steps.guard.outputs.version }}
+      commit: ${{ steps.guard.outputs.commit }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/publish.py guard
+  sign:
+    runs-on: ubuntu-24.04
+    needs: verify
+    if: needs.verify.outputs.ready == 'yes'
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      UPSTREAM_SHA: ${{ needs.verify.outputs.commit }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_ID }}
+          pattern: dist-*
+          path: raw
+          merge-multiple: false
+      - name: Check complete source, configuration, versions and binary formats
+        run: python3 -I tools/publish.py prepare
+      - name: Sign Android packages and verify certificate fingerprints
+        env:
+          YY_ANDROID_KEY: ${{ secrets.YY_ANDROID_KEY }}
+          YY_ANDROID_PASS: ${{ secrets.YY_ANDROID_PASS }}
+        run: python3 -I tools/publish.py android
+      - name: Sign release metadata with the independent update key
+        env:
+          YY_UPDATE_SEED: ${{ secrets.YY_UPDATE_SEED }}
+        run: python3 -I tools/publish.py manifest
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: verified-release
+          path: release/*
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+  publish:
+    needs: [verify, sign]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: verified-release
+          path: release
+      - name: Publish atomically after all assets are uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS
+          notes="基于 RustDesk $VERSION 源码的 YYStudio 非官方定制版。Windows 无商业代码签名，macOS 为本地 ad hoc 签名且未公证，Android 使用独立发布证书，iOS 需要自行签名。对应源码见 yystudio-source.tar.gz。"
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "YYStudio · RustDesk $VERSION" --notes "$notes" ./*
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release-assets.json"
+          python3 - "$RUNNER_TEMP/release-assets.json" <<'PY'
+          import json,hashlib,pathlib,sys
+          assets={a['name']:a for a in json.load(open(sys.argv[1]))['assets']}
+          files=list(pathlib.Path('.').iterdir())
+          assert {f.name for f in files}==set(assets)
+          for f in files:
+              a=assets[f.name]
+              assert a['size']==f.stat().st_size and a['state'].lower()=='uploaded',f.name
+              if a.get('digest'):
+                  assert a['digest']=='sha256:'+hashlib.file_digest(f.open('rb'),'sha256').hexdigest(),f.name
+          PY
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
