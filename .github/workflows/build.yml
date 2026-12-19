@@ -67,7 +67,7 @@ jobs:
         name: dist-sources
         path: src-yy.tar.gz
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
   bridge:
     runs-on: ${{ matrix.job.os }}
@@ -251,13 +251,33 @@ jobs:
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: ${{ env.LLVM_VERSION }}
-    - name: Install flutter
+    - name: Install Flutter from a verified Windows SDK
       id: flutter
-      uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
-      with:
-        channel: stable
-        flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
-        architecture: x64
+      shell: pwsh
+      env:
+        SDK_VERSION: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $checksums = @{
+          '3.24.5' = 'b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac'
+          '3.44.9' = '8ef1107d226654736755bc51b969d6bd46787ff0241650f942e774fb0ca7d0ac'
+        }
+        $sdk = $env:SDK_VERSION
+        if (-not $checksums.ContainsKey($sdk)) { throw 'SDK digest must be reviewed' }
+        $root = Join-Path $env:RUNNER_TEMP 'yy-sdk'
+        New-Item -ItemType Directory -Path $root | Out-Null
+        $archive = Join-Path $root 'flutter.zip'
+        curl.exe --fail --location --silent --show-error --retry 4 --retry-all-errors --output "$archive" "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$sdk-stable.zip"
+        if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $checksums[$sdk]) { throw 'SDK download or integrity check failed' }
+        & tar.exe -xf "$archive" -C "$root"
+        $flutter = Join-Path $root 'flutter'
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath "$flutter\bin\flutter.bat")) { throw 'SDK unpack failed' }
+        Remove-Item -LiteralPath $archive
+        "CACHE-PATH=$flutter" >> $env:GITHUB_OUTPUT
+        "FLUTTER_ROOT=$flutter" >> $env:GITHUB_ENV
+        "$flutter\bin" >> $env:GITHUB_PATH
+        "$flutter\bin\cache\dart-sdk\bin" >> $env:GITHUB_PATH
+        git config --global --add safe.directory ($flutter.Replace('\','/'))
     - name: Force arm64 Dart SDK + engine
       if: ${{ matrix.job.arch == 'aarch64' }}
       run: |
@@ -292,7 +312,7 @@ jobs:
         # The `main` release is re-uploaded in place: a new engine needs its hash here.
         if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
         Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-        mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+        Copy-Item -Path "windows-x64-release/*" -Destination "$env:FLUTTER_ROOT/bin/cache/artifacts/engine/windows-x64-release/" -Recurse -Force
     - name: Patch flutter
       if: ${{ matrix.job.arch == 'x86_64' }}
       shell: bash
@@ -452,10 +472,10 @@ jobs:
           SignOutput/*.exe
           SignOutput/*.msi
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
     if: needs.stable.outputs.build == 'true'
-    timeout-minutes: 180
+    timeout-minutes: 225
     env:
       SCITER_RUST_VERSION: '1.75'
       RUST_VERSION: '1.75'
@@ -523,7 +543,12 @@ jobs:
       run: python3 .yy-src/tools/customize.py
     - name: Install build runtime
       run: |
-        brew install llvm create-dmg
+        # Use the Xcode toolchain and hdiutil supplied by the standard runner.
+        xcrun clang --version
+        clanglib="$(dirname "$(xcrun --find clang)")/../lib"
+        test -f "$clanglib/libclang.dylib"
+        echo "LIBCLANG_PATH=$clanglib" >> "$GITHUB_ENV"
+        command -v hdiutil
         # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
         if command -v pkg-config &>/dev/null; then
             echo "pkg-config is already installed"
@@ -644,10 +669,10 @@ jobs:
         name: dist-macos-${{ matrix.job.arch }}
         path: rustdesk-*.dmg
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
     if: needs.stable.outputs.build == 'true'
-    timeout-minutes: 180
+    timeout-minutes: 225
     env:
       SCITER_RUST_VERSION: '1.75'
       RUST_VERSION: '1.75'
@@ -1062,10 +1087,10 @@ jobs:
           rustdesk-*.deb
           rustdesk-*.rpm
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
     if: needs.stable.outputs.build == 'true'
-    timeout-minutes: 180
+    timeout-minutes: 225
     env:
       SCITER_RUST_VERSION: '1.75'
       RUST_VERSION: '1.75'
@@ -1290,8 +1315,15 @@ jobs:
         export PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH
         # Increase Gradle JVM memory for CI builds
         sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
-        # temporary use debug sign config
-        sed -i "s/signingConfigs.release/signingConfigs.debug/g" ./flutter/android/app/build.gradle
+        # Network errors while resolving Maven dependencies should not discard the Rust build.
+        build_apk() {
+          local attempt
+          for attempt in 1 2 3; do
+            if flutter build apk "$@"; then return 0; fi
+            if (( attempt < 3 )); then sleep $((attempt * 35)); fi
+          done
+          return 1
+        }
         case ${{ matrix.job.target }} in
           aarch64-linux-android)
             mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
@@ -1299,7 +1331,7 @@ jobs:
             cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
             # build flutter
             pushd flutter
-            flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi
+            build_apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi
             mv build/app/outputs/flutter-apk/app-arm64-v8a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
           ;;
           armv7-linux-androideabi)
@@ -1308,7 +1340,7 @@ jobs:
             cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/armeabi-v7a/librustdesk.so
             # build flutter
             pushd flutter
-            flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm --split-per-abi
+            build_apk "--${{ matrix.job.reltype }}" --target-platform android-arm --split-per-abi
             mv build/app/outputs/flutter-apk/app-armeabi-v7a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
           ;;
           x86_64-linux-android)
@@ -1317,7 +1349,7 @@ jobs:
             cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
             # build flutter
             pushd flutter
-            flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-x64 --split-per-abi
+            build_apk "--${{ matrix.job.reltype }}" --target-platform android-x64 --split-per-abi
             mv build/app/outputs/flutter-apk/app-x86_64-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
           ;;
           i686-linux-android)
@@ -1326,7 +1358,7 @@ jobs:
             cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86/librustdesk.so
             # build flutter
             pushd flutter
-            flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-x86 --split-per-abi
+            build_apk "--${{ matrix.job.reltype }}" --target-platform android-x86 --split-per-abi
             mv build/app/outputs/flutter-apk/app-x86-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
           ;;
         esac
@@ -1339,10 +1371,10 @@ jobs:
         name: dist-android-${{ matrix.job.arch }}
         path: signed-apk/*.apk
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
     if: needs.stable.outputs.build == 'true'
-    timeout-minutes: 180
+    timeout-minutes: 225
     env:
       SCITER_RUST_VERSION: '1.75'
       RUST_VERSION: '1.75'
@@ -1472,9 +1504,9 @@ jobs:
         name: dist-ios-${{ matrix.job.arch }}
         path: rustdesk-*-unsigned.ipa
         if-no-files-found: error
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
-    timeout-minutes: 180
+    timeout-minutes: 225
     env:
       SCITER_RUST_VERSION: '1.75'
       RUST_VERSION: '1.75'
