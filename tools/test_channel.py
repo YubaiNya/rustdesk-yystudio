@@ -51,6 +51,30 @@ class Channel(unittest.TestCase):
    self.rel['tag_name']='1.5.4'
    with patch.object(c,'get',return_value=json.dumps(self.rel).encode()),self.assertRaises(ValueError):c.sync(self.profile,dst)
    self.assertEqual((live/c.NAME).read_bytes(),self.msg)
+ def inline_metadata(self):
+  self.rel['body']='Release notes\n<!-- yystudio-manifest-v1 '+base64.b64encode(self.msg).decode()+' '+base64.b64encode(self.sig).decode()+' -->\n'
+  for f in self.rel['assets']:
+   if f['name'] in (c.NAME,c.NAME+'.sig'):
+    b=self.msg if f['name']==c.NAME else self.sig
+    f.update(size=len(b),digest='sha256:'+hashlib.sha256(b).hexdigest())
+ @unittest.skipUnless(os.name=='posix','Production symlink tests run on Linux')
+ def test_cdn_unreachable(self):
+  self.inline_metadata()
+  with tempfile.TemporaryDirectory() as d,patch.object(c,'get',side_effect=[json.dumps(self.rel).encode(),RuntimeError('offline')]):
+   c.sync(self.profile,d)
+   self.assertEqual((Path(d)/'current'/c.NAME).read_bytes(),self.msg)
+ def test_wrong_asset_digest(self):
+  self.inline_metadata()
+  next(a for a in self.rel['assets'] if a['name']==c.NAME)['digest']='sha256:'+'f'*64
+  with tempfile.TemporaryDirectory() as d,patch.object(c,'get',side_effect=[json.dumps(self.rel).encode(),RuntimeError('offline')]),self.assertRaises(ValueError):
+   c.sync(self.profile,d)
+  self.assertFalse((Path(d)/'current').exists())
+ def test_inline_bad_signature(self):
+  self.sig=self.sign(self.msg+b' ')
+  self.inline_metadata()
+  with tempfile.TemporaryDirectory() as d,patch.object(c,'get',side_effect=[json.dumps(self.rel).encode(),RuntimeError('offline')]),self.assertRaises(InvalidSignature):
+   c.sync(self.profile,d)
+  self.assertFalse((Path(d)/'current').exists())
  def test_pending(self):
   with tempfile.TemporaryDirectory() as d,patch.object(c,'get',return_value=None):
    c.sync(self.profile,d)

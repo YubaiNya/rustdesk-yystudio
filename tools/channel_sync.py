@@ -87,6 +87,20 @@ def commit(out,version,body,signature):
   for f in (NAME,NAME+'.sig','update.json'):(old/f).unlink(missing_ok=True)
   old.rmdir()
 
+def embedded_metadata(release):
+ # GitHub API and GitHub's release-assets CDN have separate availability.
+ # Untrusted release notes must match both asset digests and the signed manifest.
+ found=re.findall(r'<!-- yystudio-manifest-v1 ([A-Za-z0-9+/=]{1,60000}) ([A-Za-z0-9+/=]{1,2048}) -->',release.get('body') or '')
+ require(len(found)==1,'release metadata unavailable')
+ result=[]
+ for name,encoded in zip([NAME,NAME+'.sig'],found[0]):
+  data=base64.b64decode(encoded,validate=True)
+  files=[a for a in release['assets'] if a['name']==name and a['state']=='uploaded']
+  require(len(files)==1 and files[0].get('size')==len(data)
+          and files[0].get('digest')=='sha256:'+hashlib.sha256(data).hexdigest(),'metadata digest mismatch')
+  result.append(data)
+ return tuple(result)
+
 def sync(profile,out):
  out=Path(out).resolve()
  raw=get('https://api.github.com/repos/'+REPO+'/releases/latest',True)
@@ -104,8 +118,12 @@ def sync(profile,out):
     validate(profile,path.read_bytes(),(out/'current'/(NAME+'.sig')).read_bytes(),release)
     print('Verified active release',version);return
  prefix=ORIGIN+'download/'+version+'/'
- body=get(prefix+NAME)
- signature=get(prefix+NAME+'.sig')
+ try:
+  body=get(prefix+NAME)
+  signature=get(prefix+NAME+'.sig')
+ except RuntimeError:
+  body,signature=embedded_metadata(release)
+  print('Using release API metadata after a CDN transport error.')
  validate(profile,body,signature,release)
  commit(out,version,body,signature)
  print('Published verified release',version)
