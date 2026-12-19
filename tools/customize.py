@@ -48,3 +48,6 @@ assert 'relay-server' not in defaults
 assert 'verify_detached(' in (root/meta).read_text()
 print('Checked YYStudio defaults, dedicated update origin, Ed25519 key and Android package ID.')
 
+
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parents[1]/'account/client/overlay.py'))['apply'](root,edit,profile)

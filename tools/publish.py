@@ -43,6 +43,9 @@ def validate_run():
  require(re.fullmatch(r'\d+\.\d+\.\d+',v),'unstable tag')
  upd=api('rustdesk/rustdesk/commits/'+v)['sha']
  require(re.fullmatch('[0-9a-f]{40}',upd),'unknown upstream commit')
+ # YYStudio uses a distinct patch number, preserving monotonic updates.
+ prefix,patch=v.rsplit('.',1)
+ v=f'{prefix}.{int(patch)+1}'
  if any(x['tag_name']==v and not x['draft'] for x in api(repo+'/releases?per_page=100')):
   print('Already published');return
  with open(os.environ['GITHUB_OUTPUT'],'a') as f:print(f'ready=yes\nversion={v}\ncommit={upd}',file=f)
@@ -63,6 +66,8 @@ def verify_source(version):
   require(', '.join(map(str,bytes.fromhex(profile['signing']))) in read('src/update_metadata.rs'),'update key mismatch')
   require('github.com/'+repo+'/releases/download/' in read('src/updater/artifact.rs'),'wrong download origin')
   require(app_id in read('flutter/android/app/build.gradle'),'Android identity mismatch')
+  require('yy_account::ticket' in read('src/client.rs') and 'yy_account::redeem' in read('src/server/connection.rs'),'missing account authentication')
+  require('yyEnroll()' in read('flutter/lib/models/user_model.dart'),'missing device enrollment')
   require('GNU AFFERO GENERAL PUBLIC LICENSE' in read('LICENCE'),'source license missing')
  shutil.copyfile(p,dest/f'rustdesk-{version}-yystudio-source.tar.gz')
 
