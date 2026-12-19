@@ -90,7 +90,7 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum --check SHA256SUMS
-          notes="基于 RustDesk $VERSION 源码的 YYStudio 非官方定制版。Windows 无商业代码签名，macOS 为本地 ad hoc 签名且未公证，Android 使用独立发布证书，iOS 需要自行签名。对应源码见 yystudio-source.tar.gz。"
+          notes="YYStudio $VERSION，基于 RustDesk 源码独立构建。新增账号设备登记和可选的同账号远控。启用前请阅读 https://github.com/YubaiNya/rustdesk-yystudio/tree/$GITHUB_SHA/account 。Windows 无商业代码签名，macOS 为本地 ad hoc 签名且未公证，Android 使用独立发布证书，iOS 需要自行签名。对应源码见 yystudio-source.tar.gz。"
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "YYStudio · RustDesk $VERSION" --notes "$notes" ./*
           gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release-assets.json"

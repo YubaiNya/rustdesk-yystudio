@@ -42,7 +42,8 @@
 </section>
 <section class="wrap guide" id="guide"><h2>使用说明</h2>
 <details><summary>第一次连接，需要做什么？</summary><p>在两台设备上安装对应的客户端。打开被控端，确认状态显示就绪，在控制端输入对方的设备 ID，再由对方确认连接或输入设备访问密码。请只连接你有权访问的设备。</p><p>已有安装保留手动设置。若发现仍连接其他服务器，可在设置 → 网络检查下方参数。</p><div id="config"></div></details>
-<details><summary>怎样同步通讯录？</summary><p>下载无需登录。打开客户端，在各设备登录同一个获授权的账号，在个人通讯录里添加设备 ID、备注或标签。登录不会自动收录所有设备。账号密码和每台设备的访问密码应分开设置。</p></details>
+<details><summary>怎样同步通讯录？</summary><p>从 YYStudio 1.5.6 起，在两台设备上登录同一账号，完成身份校验的被控设备会自动加入个人地址簿。旧版仍需手动添加 ID。可在<a href="/me/remote">我的设备</a>查看或解除绑定。</p></details>
+<details><summary>同账号连接时，怎样免输固定密码？</summary><p>仅限自己的设备。先在<a href="/me/two-factor">账号安全页</a>绑定验证器，然后到<a href="/me/remote">我的设备</a>开启同账号免密远控，再用动态码重新登录两端。被控电脑要保留独立固定密码、密码验证和连接提示。旧会话不会自动获得权限。丢失设备时请立即解除绑定。</p></details>
 <details><summary>安装和自动更新有哪些限制？</summary><p>首次安装前请核对系统架构与 SHA-256。Windows 暂无商业发行证书，macOS 采用本地签名且未通过 Apple 公证。请遵守设备安全策略。桌面端在支持的安装模式下使用独立签名的定制版更新，系统仍可能要求确认。</p><p>Android 使用独立签名，升级时保留同一应用。Linux 可按「Linux 自动更新说明」启用定时升级。移动设备安装新版本时按系统提示操作。iOS 下载的是待签名构建，不能直接安装，日常使用可从 App Store 获取官方版并手动配置。</p></details>
 <details><summary>如何确认文件来自此发布？</summary><p>在下载列表选择具体文件，点「复制校验值」复制 SHA-256。Windows 可使用 Get-FileHash，macOS 可使用 shasum -a 256，Linux 可使用 sha256sum。若与发布清单不符，请停止安装。版本清单使用独立的 Ed25519 密钥签名。</p></details>
 </section>

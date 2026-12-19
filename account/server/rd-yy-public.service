@@ -1,0 +1,27 @@
+[Unit]
+Description=RustDesk account device public key index
+After=docker.service
+RequiresMountsFor=/opt/remote-desktop
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /opt/remote-desktop/scripts/yy-v1/public_index.py
+Restart=always
+RestartSec=10
+ProtectSystem=strict
+ReadWritePaths=/opt/remote-desktop/database/yy-public
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+NoNewPrivileges=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_READ_SEARCH
+UMask=0027
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target
