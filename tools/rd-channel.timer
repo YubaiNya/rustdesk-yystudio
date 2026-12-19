@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh YYStudio downloads every ten minutes
+
+[Timer]
+OnCalendar=*:0/10
+RandomizedDelaySec=30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#0a2045">
+<meta name="description" content="下载 YYStudio 自托管远程桌面客户端。适用于 Windows、macOS、Linux、Android 和 iOS。">
+<title>下载远程桌面 · YYStudio</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="desk.css">
+<script src="desk.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m7 17 10-10M7 7h10v10"/></symbol>
+<symbol id="get" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="windows" viewBox="0 0 24 24"><path fill="#1575e7" stroke="none" d="M2 3.8 10.2 2.6v8.7H2zm9.5-1.4L22 .9v10.4H11.5zM2 12.6h8.2v8.8L2 20.2zm9.5 0H22v10.5l-10.5-1.5z"/></symbol>
+<symbol id="macos" viewBox="0 0 24 24"><path d="M3 3h18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 22h6m-3-4v4M2 14h20"/></symbol>
+<symbol id="linux" viewBox="0 0 24 24"><path d="m7 8 4 4-4 4m6 0h4M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></symbol>
+<symbol id="android" viewBox="0 0 24 24"><g stroke="#118252"><path d="m6 6-2-3m14 3 2-3M2 16a10 10 0 0 1 20 0Z" fill="#30bb7a"/><path d="M5 20h14"/></g><path stroke="white" stroke-width="2.2" d="M7.5 11.8v.1m9-.1v.1"/></symbol>
+<symbol id="ios" viewBox="0 0 24 24"><rect x="5" y="1.6" width="14" height="20.8" rx="3"/><path d="M10 5h4m-4 14h4"/></symbol>
+</svg>
+<header><div class="wrap nav">
+<a href="./" class="brand"><img src="mark.svg" width="34" height="34" alt="">YYStudio<span>远程桌面</span></a>
+<nav><a href="#guide">使用说明</a><a href="https://github.com/YubaiNya/rustdesk-yystudio" rel="noreferrer">GitHub <svg><use href="#arrow"/></svg></a></nav>
+</div></header>
+<main>
+<section class="welcome"><div class="wrap intro">
+<div class="copy">
+<div id="version" class="version" aria-live="polite">YYSTUDIO &nbsp; / &nbsp; RUSTDESK</div>
+<h1>下载远程桌面</h1>
+<p>已预设 <b>desk.yystudio.com.cn</b>，无需手填服务器参数。</p>
+<a class="mainbtn" id="mainbtn" href="#platforms">选择操作系统</a>
+<div id="hint" class="hint">基于 RustDesk 开源项目的非官方定制版</div>
+</div><img class="art" src="screens.svg" width="520" height="370" alt="">
+</div></section>
+<section class="wrap packages" id="platforms">
+<div class="heading"><h2>所有平台</h2><a href="https://github.com/YubaiNya/rustdesk-yystudio/releases" rel="noreferrer">历史版本 <svg><use href="#arrow"/></svg></a></div>
+<div id="notice" role="status">正在核对最新版本…</div>
+<div id="rows"></div>
+<noscript>请启用 JavaScript 选择平台，或前往<a href="https://github.com/YubaiNya/rustdesk-yystudio/releases">发布页面</a>下载。</noscript>
+<div class="links" id="links"></div>
+</section>
+<section class="wrap guide" id="guide"><h2>使用说明</h2>
+<details><summary>第一次连接，需要做什么？</summary><p>在两台设备上安装对应的客户端。打开被控端，确认状态显示就绪，在控制端输入对方的设备 ID，再由对方确认连接或输入设备访问密码。请只连接你有权访问的设备。</p><p>已有安装保留手动设置。若发现仍连接其他服务器，可在设置 → 网络检查下方参数。</p><div id="config"></div></details>
+<details><summary>怎样同步通讯录？</summary><p>下载无需登录。打开客户端，在各设备登录同一个获授权的账号，在个人通讯录里添加设备 ID、备注或标签。登录不会自动收录所有设备。账号密码和每台设备的访问密码应分开设置。</p></details>
+<details><summary>安装和自动更新有哪些限制？</summary><p>首次安装前请核对系统架构与 SHA-256。Windows 暂无商业发行证书，macOS 采用本地签名且未通过 Apple 公证。请遵守设备安全策略。桌面端在支持的安装模式下使用独立签名的定制版更新，系统仍可能要求确认。</p><p>Android 使用独立签名，升级时保留同一应用。Linux 可按「Linux 自动更新说明」启用定时升级。移动设备安装新版本时按系统提示操作。iOS 下载的是待签名构建，不能直接安装，日常使用可从 App Store 获取官方版并手动配置。</p></details>
+<details><summary>如何确认文件来自此发布？</summary><p>在下载列表选择具体文件，点「复制校验值」复制 SHA-256。Windows 可使用 Get-FileHash，macOS 可使用 shasum -a 256，Linux 可使用 sha256sum。若与发布清单不符，请停止安装。版本清单使用独立的 Ed25519 密钥签名。</p></details>
+</section>
+</main>
+<footer><div class="wrap foot"><span>YYStudio · 基于 RustDesk 的独立构建</span><a href="https://github.com/YubaiNya/rustdesk-yystudio/blob/main/LICENSE">AGPL-3.0</a></div></footer>
+</body></html>

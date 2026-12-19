@@ -1,0 +1,12 @@
+[Unit]
+Description=Install a verified YYStudio RustDesk release (%i)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/yy-rustdesk/enable-%i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/yy-rustdesk/upgrade.py %i --apply
+TimeoutStartSec=30min
+PrivateTmp=true
+Environment=DEBIAN_FRONTEND=noninteractive

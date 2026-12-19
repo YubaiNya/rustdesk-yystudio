@@ -1,0 +1,23 @@
+[Unit]
+Description=Verify and refresh YYStudio release metadata
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=rd-channel
+Group=rd-channel
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -I /usr/local/lib/rd-client/channel_sync.py
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rd-client-releases
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0022
+MemoryMax=128M
+TimeoutStartSec=480

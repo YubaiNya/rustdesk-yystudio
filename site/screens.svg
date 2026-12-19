@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 370" fill="none">
+<defs>
+ <linearGradient id="frame" x2=".7" y2="1"><stop stop-color="#f3f9ff"/><stop offset=".28" stop-color="#90b6f5"/><stop offset=".57" stop-color="#3c68ac"/><stop offset="1" stop-color="#bad7ff"/></linearGradient>
+ <linearGradient id="screen" x2=".88" y2=".8"><stop stop-color="#153e8d"/><stop offset=".55" stop-color="#2267dc"/><stop offset="1" stop-color="#6adfed"/></linearGradient>
+ <linearGradient id="sky" x2=".7" y2="1"><stop stop-color="#94f5ff"/><stop offset=".45" stop-color="#30a0ff"/><stop offset="1" stop-color="#15337c"/></linearGradient>
+ <linearGradient id="blue" x1=".3" y1="1" x2=".5" y2="0"><stop stop-color="#0c2f8f"/><stop offset=".65" stop-color="#2677ff"/><stop offset="1" stop-color="#4cdff2"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#0c73ff" stop-opacity=".5"/><stop offset="1" stop-color="#0b60bf" stop-opacity="0"/></radialGradient>
+ <clipPath id="s"><rect width="317" height="187" x="10" y="10" rx="6"/></clipPath>
+ <clipPath id="phone"><rect width="91" height="182" x="6" y="6" rx="14"/></clipPath>
+ <pattern id="p" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#6895d7" opacity=".55"/></pattern>
+</defs>
+<ellipse cx="280" cy="185" rx="260" ry="182" fill="url(#glow)"/>
+<path fill="url(#p)" d="M1 65h506v241H1z"/>
+<g transform="matrix(.94 -.162 .018 1 54 87)">
+ <path d="M126 198h83l5 35 31 10v5H93v-5l29-11Z" fill="url(#frame)"/>
+ <path d="M101 243h139l-24-9h-90Z" fill="#bcddff"/>
+ <rect x="4" y="4" width="338" height="210" rx="15" fill="#14316a" stroke="#558be2"/>
+ <rect width="338" height="210" rx="15" fill="#081831" stroke="url(#frame)" stroke-width="3"/>
+ <g clip-path="url(#s)">
+  <path d="M5 0h330v210H5z" fill="url(#screen)"/>
+  <path d="M-10 167C103 211 106 16 268 71s98 106 98 106v36H0Z" fill="url(#sky)"/>
+  <path d="M-10 196C95 200 161 62 288 99s73 111 73 111H-10Z" fill="url(#blue)"/>
+  <path d="M-10 180C128 270 155 66 334 135v76H-10Z" fill="#184aac" opacity=".7"/>
+  <path d="M-10 193C151 247 159 139 331 132" stroke="#95d7ff" opacity=".6"/>
+  <rect width="174" height="113" x="63" y="41" rx="8" fill="#f7fbff"/>
+  <path d="M63 63h174" stroke="#d8e6fd"/>
+  <circle cx="75" cy="52" r="2.5" fill="#fd8969"/><circle cx="84" cy="52" r="2.5" fill="#eaba4c"/><circle cx="93" cy="52" r="2.5" fill="#4ecbaa"/>
+  <rect x="77" y="77" width="56" height="62" rx="5" fill="#e3efff"/>
+  <rect x="86" y="91" width="38" height="25" rx="2.5" fill="#408cff"/><path d="M95 122h20m-10-6v6" stroke="#408cff" stroke-width="3" stroke-linecap="round"/>
+  <rect x="146" y="81" width="57" height="6" rx="3" fill="#6e94d2"/><rect x="146" y="96" width="74" height="4" rx="2" fill="#cedff9"/>
+  <rect x="146" y="114" width="74" height="21" rx="5" fill="#0d69ed"/>
+  <path d="M174 124h19m-5-5 5 5-5 5" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+ </g>
+</g>
+<path d="M259 192v61a17 17 0 0 0 17 17h116" stroke="#b3faff" stroke-width="2" stroke-dasharray="5 6"/>
+<circle cx="259" cy="191" r="8" fill="#a8f5ff" opacity=".3"/><circle cx="259" cy="191" r="4" fill="#efffff"/>
+<g transform="matrix(.97 -.18 .015 1 346 143)">
+ <rect x="4" y="4" width="104" height="194" rx="20" fill="#122e66" stroke="#5271ad" stroke-width="2"/>
+ <rect x="0" y="0" width="104" height="194" rx="20" fill="#091833" stroke="url(#frame)" stroke-width="3"/>
+ <g clip-path="url(#phone)">
+  <path d="M2 2h98v191H2Z" fill="url(#screen)"/>
+  <path d="M-12 139Q65 65 117 81v112H-12Z" fill="url(#sky)"/>
+  <path d="M-12 165Q65 85 119 119v75H-12Z" fill="url(#blue)"/>
+ </g>
+ <rect x="34" y="9" width="37" height="8" rx="4" fill="#07152f"/>
+ <rect x="33" y="179" width="39" height="3" rx="1.5" fill="white"/>
+ <circle cx="52" cy="89" r="27" fill="white" fill-opacity=".94"/>
+ <path d="M39 86h24l-7-7m9 14H41l7 7" stroke="#1678f4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="m215 184 4 47 12-13 12 21 10-6-12-20 18-4Z" fill="white" stroke="#112a64" stroke-linejoin="round" stroke-width="3"/>
+</svg>
