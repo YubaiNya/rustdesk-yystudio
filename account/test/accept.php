@@ -21,10 +21,10 @@ function sendreq($method,$path,$body,$token=null){
     return [$r->getStatusCode(),json_decode($r->getContent(),true)];
 }
 function api($path,$body,$token=null){return sendreq('POST',$path,$body,$token);}
-function device($account,$id,$mfa=true){
+function device($account,$id,$mfa=true,$os='Windows'){
     global $auth,$keys;
     [$u,$p]=$auth[$account];
-    $cred=['username'=>$u->username,'password'=>$p,'id'=>$id,'uuid'=>bin2hex(random_bytes(16)),'type'=>'account','deviceInfo'=>['os'=>'Windows','name'=>'Lab-'.$account,'type'=>'desktop']];
+    $cred=['username'=>$u->username,'password'=>$p,'id'=>$id,'uuid'=>bin2hex(random_bytes(16)),'type'=>'account','deviceInfo'=>['os'=>$os,'name'=>'Lab-'.$account,'type'=>'desktop']];
     if($mfa){
         $sec=app(TwoFactorService::class);
         // Each fixture simulates an independently provisioned authenticator clock tick.
@@ -138,4 +138,47 @@ $new=device('bob',$d['id']);
 registerDevice($new);
 ok(api('ab/personal',[],$d['token'])[0]===401,'switching accounts invalidates previous enrollment session');
 ok(!AddressBook::personalFor($user)->peers()->where('rustdesk_id',$d['id'])->exists(),'switch removes stale automatic peer');
+// Explicit one-account password-login policy. No existing sessions other than
+// the previously bound and signed host inherit access.
+$plainUser=$auth['plain'][0]->fresh();
+$tok=AuthToken::where('token_hash',AuthToken::hashToken($plain['token']))->firstOrFail();
+$old=device('plain',(string)$seed++,false);
+$nonce=base64_encode(random_bytes(32));
+ok(method_exists($controller,'enablePasswordForHost'),'operator account policy available');
+try{
+    $controller::enablePasswordForHost($plainUser,$tok,$d['pk']);
+    ok(false,'unrelated host key rejected');
+}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){
+    ok($e->getStatusCode()===403,'unrelated host key rejected');
+}
+$controller::enablePasswordForHost($plainUser,$tok,$plain['pk']);
+registerDevice($plain);
+registerDevice($old,false);
+ok(issue($old,$plain,$nonce)[0]===403,'older session is not promoted');
+// A phone can be a controller without starting the Android screen sharing service.
+$mobile=device('plain',$old['id'],false,'Android');
+unset($keys[$mobile['id']]);
+file_put_contents('/tmp/yy-peer-keys.json',json_encode($keys));
+registerDevice($mobile,false);
+[$status,$issued]=issue($mobile,$plain,$nonce);
+ok($status===200 && useTicket($mobile,$plain,$nonce,$issued['ticket'])[1]['allowed']===true,'new Android account login controls registered host without OTP');
+ok(issue($plain,$mobile,$nonce)[0]===403,'controller-only phone cannot be used as remote target');
+ok(useTicket($mobile,$plain,$nonce,$issued['ticket'])[0]===403,'password-login grant cannot be replayed');
+ok(issue($x,$plain,$nonce)[0]===403,'another account gets no authority');
+$auth['other']=[User::create(['username'=>'other'.bin2hex(random_bytes(4)),'password'=>$pw=bin2hex(random_bytes(19)),'is_admin'=>false,'login_verify'=>'off','status'=>1]),$pw];
+$other=device('other',(string)$seed++,false);registerDevice($other,false);
+ok(!DB::table('yy_verified')->where('user_id',$auth['other'][0]->id)->exists(),'other password-only accounts remain ineligible');
+User::whereKey($plainUser->id)->update(['is_admin'=>true]);
+ok(issue($mobile,$plain,$nonce)[0]===403,'privilege elevation invalidates password-only grants');
+User::whereKey($plainUser->id)->update(['is_admin'=>false]);
+$denyRequest=Request::create('/me/remote','POST',['action'=>'disable']);
+$denyRequest->setUserResolver(fn()=>$plainUser);
+$denyRequest->setLaravelSession(app('session')->driver());
+ok($controller->show($denyRequest)->getData()['passwordAccess']===true,'account page indicates password policy');
+$issued=issue($mobile,$plain,$nonce)[1]['ticket'];
+$controller->policy($denyRequest,$service);
+ok(useTicket($mobile,$plain,$nonce,$issued)[0]===403 && issue($mobile,$plain,$nonce)[0]===403,'web disable invalidates pending and new grants');
+$denyRequest->merge(['action'=>'enable','code'=>'invalid']);
+$controller->policy($denyRequest,$service);
+ok(!DB::table('yy_accounts')->where('user_id',$plainUser->id)->value('enabled'),'web cannot silently restore password mode');
 echo "Isolated test complete\n";

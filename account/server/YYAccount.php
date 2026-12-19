@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\{User,AuthToken,AddressBook,AddressBookPeer};
+use App\Models\{User,AuthToken,AddressBook,AddressBookPeer,LoginLog};
 use App\Services\TwoFactorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -8,18 +8,55 @@ final class YYAccount {
     private static function check(bool $ok): void {
         abort_unless($ok,403,'Device authorization unavailable');
     }
-    private static function active(User $u): bool {
-        return $u->isActive() && $u->hasActiveTotp() && DB::table('yy_accounts')
-            ->where('user_id',$u->id)->where('credential_version',max(1,(int)$u->credential_version))
-            ->where('enabled',true)->exists();
+    private static function passwordEligible(User $u): bool {
+        return $u->isActive() && !$u->is_admin && !$u->is_protected_admin && !$u->force_sso
+            && !$u->two_factor_enabled && $u->login_verify === User::LOGIN_VERIFY_OFF
+            && !$u->adminRoles()->exists();
     }
-    public static function verified(User $u,AuthToken $t): void {
-        if (self::active($u)) DB::table('yy_verified')->insert(['user_id'=>$u->id,'session_id'=>$t->id]);
+    private static function activeMethod(User $u): ?string {
+        if (!$u->isActive()) return null;
+        $method=DB::table('yy_accounts')->where('user_id',$u->id)
+            ->where('credential_version',max(1,(int)$u->credential_version))
+            ->where('enabled',true)->value('login_method');
+        if ($method===LoginLog::METHOD_TOTP && $u->hasActiveTotp()) return $method;
+        if ($method===LoginLog::METHOD_PASSWORD && self::passwordEligible($u)) return $method;
+        return null;
+    }
+    public static function verified(User $u,AuthToken $t,string $method): void {
+        if (!in_array($method,[LoginLog::METHOD_TOTP,LoginLog::METHOD_PASSWORD],true)) return;
+        if ($u->id!=$t->user_id || self::activeMethod($u)!==$method) return;
+        DB::table('yy_verified')->insert(['user_id'=>$u->id,'session_id'=>$t->id,'login_method'=>$method]);
+    }
+    // Console-only provisioning. The live host must already have signed a registration
+    // for the explicitly selected login. Other pre-existing sessions remain untrusted.
+    public static function enablePasswordForHost(User $account,AuthToken $host,string $publicKey): void {
+        self::check(app()->runningInConsole());
+        DB::transaction(function() use($account,$host,$publicKey) {
+            $u=User::lockForUpdate()->findOrFail($account->id);
+            $t=AuthToken::lockForUpdate()->findOrFail($host->id);
+            $d=DB::table('yy_devices')->where('session_id',$t->id)->where('user_id',$u->id)
+                ->where('receiving',true)->lockForUpdate()->first();
+            self::check(self::passwordEligible($u) && $d && $t->user_id==$u->id
+                && $t->status===AuthToken::STATUS_ACTIVE && $t->expires_at?->isFuture()
+                && $t->credential_version===max(1,(int)$u->credential_version)
+                && $d->rdid===(string)$t->rustdesk_id && abs(time()-$d->seen)<=150
+                && hash_equals($d->device_key,$publicKey)
+                && hash_equals(self::registry()[$d->rdid]??'',$publicKey));
+            self::check(LoginLog::where('user_id',$u->id)->where('auth_token_id',$t->id)
+                ->where('status',LoginLog::STATUS_SUCCESS)->where('method',LoginLog::METHOD_PASSWORD)->exists());
+            DB::table('yy_accounts')->updateOrInsert(['user_id'=>$u->id],[
+                'enabled'=>true,'login_method'=>LoginLog::METHOD_PASSWORD,
+                'credential_version'=>max(1,(int)$u->credential_version)]);
+            DB::table('yy_verified')->where('user_id',$u->id)->delete();
+            self::verified($u,$t,LoginLog::METHOD_PASSWORD);
+            self::check(self::verifiedToken($u,$t));
+        },3);
     }
     private static function verifiedToken(User $u,AuthToken $t): bool {
-        return $t->user_id==$u->id && $t->status===AuthToken::STATUS_ACTIVE && $t->expires_at?->isFuture()
+        $method=self::activeMethod($u);
+        return $method!==null && $t->user_id==$u->id && $t->status===AuthToken::STATUS_ACTIVE && $t->expires_at?->isFuture()
             && $t->credential_version===max(1,(int)$u->credential_version)
-            && self::active($u) && DB::table('yy_verified')->where('session_id',$t->id)->where('user_id',$u->id)->exists();
+            && DB::table('yy_verified')->where('session_id',$t->id)->where('user_id',$u->id)->where('login_method',$method)->exists();
     }
     private static function digest(string $s): string {return base64_encode(hash('sha256',$s,true));}
     private static function decode($s,int $n): string {
@@ -147,7 +184,8 @@ final class YYAccount {
     public function show(Request $r){
         $u=$r->user();
         $devices=DB::table('yy_devices')->where('user_id',$u->id)->orderByDesc('seen')->get();
-        return view('me.yy-remote',['enabled'=>self::active($u),'totp'=>$u->hasActiveTotp(),'devices'=>$devices]);
+        $method=self::activeMethod($u);
+        return view('me.yy-remote',['enabled'=>$method!==null,'passwordAccess'=>$method===LoginLog::METHOD_PASSWORD,'totp'=>$u->hasActiveTotp(),'devices'=>$devices]);
     }
     public function policy(Request $r,TwoFactorService $mfa){
         $u=$r->user();
@@ -166,7 +204,7 @@ final class YYAccount {
             return back()->withErrors(['code'=>'请使用验证器中未使用过的新动态码。']);
         }
         DB::transaction(function()use($enabled,$u){
-            DB::table('yy_accounts')->updateOrInsert(['user_id'=>$u->id],['enabled'=>$enabled,'credential_version'=>max(1,(int)$u->credential_version)]);
+            DB::table('yy_accounts')->updateOrInsert(['user_id'=>$u->id],['enabled'=>$enabled,'login_method'=>LoginLog::METHOD_TOTP,'credential_version'=>max(1,(int)$u->credential_version)]);
             DB::table('yy_verified')->where('user_id',$u->id)->delete();
         });
         return back()->with('status',$enabled?'已开启。请在各设备用验证器重新登录。':'已关闭。后续连接需要原来的远控验证。');

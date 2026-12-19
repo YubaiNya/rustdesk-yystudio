@@ -14,13 +14,12 @@ function addAt($file,$needle,$replacement){
 }
 putFile('app/Http/Controllers/YYAccount.php',file_get_contents("$src/YYAccount.php"));
 putFile('database/migrations/2026_12_19_000001_add_yy_devices.php',file_get_contents("$src/migration.php"));
+putFile('database/migrations/2026_12_19_000002_yy_login_policy.php',file_get_contents("$src/login_policy.php"));
 putFile('resources/views/me/yy-remote.blade.php',file_get_contents("$src/yy-remote.blade.php"));
 $mark='$token = $this->issueToken($user, $request);';
 addAt('app/Http/Controllers/Api/LoginController.php',$mark,$mark. <<<'END'
 
-        if ($method === LoginLog::METHOD_TOTP) {
-            \App\Http\Controllers\YYAccount::verified($user,$token);
-        }
+        \App\Http\Controllers\YYAccount::verified($user,$token,$method);
 END);
 $mark="Route::middleware('rustauth')->group(function (): void {";
 addAt('routes/api.php',$mark,<<<'END'
