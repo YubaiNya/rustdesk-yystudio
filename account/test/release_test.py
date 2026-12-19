@@ -12,4 +12,9 @@ class Check(unittest.TestCase):
      latest.check()
     self.assertIn('version=1.5.6',out.read_text())
     self.assertIn('build='+expected,out.read_text())
+ def test_first_account_release_needs_acceptance(self):
+  import publish
+  self.assertFalse(publish.can_release('1.5.6','workflow_run'))
+  self.assertTrue(publish.can_release('1.5.6','workflow_dispatch'))
+  self.assertTrue(publish.can_release('1.5.7','workflow_run'))
 if __name__=='__main__': unittest.main()

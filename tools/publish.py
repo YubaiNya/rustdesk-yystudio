@@ -27,6 +27,11 @@ def digest(p):
 def api(path):
  return json.loads(execute('gh','api','repos/'+path,env={'GH_TOKEN':os.environ['GH_TOKEN']}))
 
+def can_release(v,event):
+ # The first release that adds a new authentication mode needs a live test
+ # of the finished artifacts before the normal signing job may proceed.
+ return v!='1.5.6' or event=='workflow_dispatch'
+
 def validate_run():
  run_id=os.environ['BUILD_ID']
  require(run_id.isdigit() and repo==os.environ['GITHUB_REPOSITORY'],'unexpected context')
@@ -46,6 +51,10 @@ def validate_run():
  # YYStudio uses a distinct patch number, preserving monotonic updates.
  prefix,patch=v.rsplit('.',1)
  v=f'{prefix}.{int(patch)+1}'
+ if not can_release(v,os.environ.get('GITHUB_EVENT_NAME')):
+  print('Waiting for the first account access acceptance test.');return
+ if v=='1.5.6':
+  require(run['head_sha']==os.environ['GITHUB_SHA'],'test and release commits differ')
  if any(x['tag_name']==v and not x['draft'] for x in api(repo+'/releases?per_page=100')):
   print('Already published');return
  with open(os.environ['GITHUB_OUTPUT'],'a') as f:print(f'ready=yes\nversion={v}\ncommit={upd}',file=f)
@@ -67,6 +76,7 @@ def verify_source(version):
   require('github.com/'+repo+'/releases/download/' in read('src/updater/artifact.rs'),'wrong download origin')
   require(app_id in read('flutter/android/app/build.gradle'),'Android identity mismatch')
   require('yy_account::ticket' in read('src/client.rs') and 'yy_account::redeem' in read('src/server/connection.rs'),'missing account authentication')
+  require('yy_account::signal_token()' in read('src/ui_session_interface.rs'),'incorrect service credential audience')
   require('yyEnroll()' in read('flutter/lib/models/user_model.dart'),'missing device enrollment')
   require('GNU AFFERO GENERAL PUBLIC LICENSE' in read('LICENCE'),'source license missing')
  shutil.copyfile(p,dest/f'rustdesk-{version}-yystudio-source.tar.gz')
@@ -155,4 +165,3 @@ def manifest():
 if __name__=='__main__':
  os.umask(0o077)
  {'guard':validate_run,'prepare':prepare,'android':android,'manifest':manifest}[sys.argv[1]]()
-

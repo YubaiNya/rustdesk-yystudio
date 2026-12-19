@@ -29,6 +29,8 @@ def apply(root, edit, profile):
     edit(model,'class UserModel {','class UserModel {\n'+read('user_methods.dart'),1)
     edit(model,'  _parseAndUpdateUser(UserPayload user) {','  _parseAndUpdateUser(UserPayload user) {\n    yyStart();',1)
     edit(model,"    await bind.mainSetLocalOption(key: 'access_token', value: '');","    await yyUnbind();\n    await bind.mainSetLocalOption(key: 'access_token', value: '');",1)
+    edit('src/ui_session_interface.rs','let token = LocalConfig::get_option("access_token");',
+         'let token = crate::yy_account::signal_token();',1)
     client='src/client.rs'
     needle='    let password = if password.is_empty() {\n        // login without password'
     edit(client,needle,'''    if !request_approval && password.is_empty() && peer.is_secured() && hash.yy_challenge.len() == 32 {

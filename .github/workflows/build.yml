@@ -9,12 +9,13 @@ name: Build YYStudio clients
     - main
     paths:
     - tools/customize.py
+    - account/client/**
     - profile.json
     - .github/workflows/build.yml
 permissions:
   contents: read
 concurrency:
-  group: yystudio-build
+  group: yystudio-build-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   stable:

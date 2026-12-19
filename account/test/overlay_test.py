@@ -2,7 +2,7 @@ import pathlib, subprocess, sys, tempfile, unittest, re
 P=pathlib.Path
 repo=P(__file__).resolve().parents[2]
 original=P(sys.argv.pop(1)).resolve()
-files=['Cargo.toml','Cargo.lock','flutter/pubspec.yaml','flutter/android/app/build.gradle','src/common.rs','src/lib.rs','src/server/connection.rs','src/client.rs','src/flutter_ffi.rs','libs/base/protos/message.proto','src/update_metadata.rs','src/updater/artifact.rs','flutter/lib/models/user_model.dart','flutter/lib/desktop/pages/desktop_home_page.dart','flutter/lib/mobile/pages/connection_page.dart','libs/portable/Cargo.toml']
+files=['Cargo.toml','Cargo.lock','flutter/pubspec.yaml','flutter/android/app/build.gradle','src/common.rs','src/lib.rs','src/ui_session_interface.rs','src/server/connection.rs','src/client.rs','src/flutter_ffi.rs','libs/base/protos/message.proto','src/update_metadata.rs','src/updater/artifact.rs','flutter/lib/models/user_model.dart','flutter/lib/desktop/pages/desktop_home_page.dart','flutter/lib/mobile/pages/connection_page.dart','libs/portable/Cargo.toml']
 class Overlay(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -30,6 +30,12 @@ class Overlay(unittest.TestCase):
   self.assertTrue('self.stream.is_secured()' in server)
   self.assertTrue('if !self.validate_password(allow_logon_screen_password)' in server)
   self.assertTrue('yy-ticket' not in self.read('src/common.rs'))
+ def test_distinct_signal_authority(self):
+  ui=self.read('src/ui_session_interface.rs')
+  self.assertTrue('let token = crate::yy_account::signal_token();' in ui)
+  self.assertNotIn('let token = LocalConfig::get_option("access_token");',ui)
+  self.assertTrue('secure_tcp(&mut socket, &key)' in self.read('src/client.rs'))
+  self.assertTrue('peer.is_secured() && hash.yy_challenge' in self.read('src/client.rs'))
  def test_lifecycle(self):
   model=self.read('flutter/lib/models/user_model.dart')
   self.assertTrue('yyEnroll' in model and 'yyUnbind' in model and 'Timer.periodic' in model)

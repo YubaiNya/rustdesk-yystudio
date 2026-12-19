@@ -15,6 +15,17 @@ fn ours() -> bool {
         && Config::get_option("custom-rendezvous-server") == SIGNAL
         && Config::get_option("key") == @@PUBLIC_KEY@@
 }
+/// RD-API-Server credentials have one audience: the HTTPS API. Our standalone
+/// OSS rendezvous does not issue or consume account sessions.
+pub fn signal_token() -> String {
+    if Config::get_option("api-server").trim_end_matches('/') == API
+        || Config::get_option("custom-rendezvous-server") == SIGNAL
+    {
+        String::new()
+    } else {
+        LocalConfig::get_option("access_token")
+    }
+}
 fn digest(s: &str) -> String {
     crate::encode64(sha256::hash(s.as_bytes()).0)
 }
