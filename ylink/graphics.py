@@ -169,3 +169,28 @@ def apply(root, replace, after, profile):
             """                ..onHoldDragCancel = quickClick
                     ? () { onHoldDragEnd(DragEndDetails()); }
                     : onHoldDragCancel""")
+
+    # The Android framework already delivers these accessibility events to
+    # Flutter. Replaying the same contact as pointer + 100 turns a single
+    # click into an overlapping two-finger right-click on current Android.
+    replace("flutter/lib/main.dart","""              ? (context, child) => AccessibilityListener(
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: TextScaler.linear(1.0),
+                      ),
+                      child: child ?? Container(),
+                    ),
+                  )""","""              ? (context, child) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(1.0),
+                    ),
+                    child: child ?? Container(),
+                  )""")
+    f="flutter/lib/common.dart"
+    text=(root/f).read_text(encoding="utf-8")
+    begin=text.index("/// Flutter can't not catch PointerMoveEvent")
+    end=text.index("class AndroidPermissionManager",begin)
+    obsolete=text[begin:end]
+    if obsolete.count("class ") != 1 or obsolete.count("evt.pointer + offset") != 5:
+        raise SystemExit("Review upstream accessible pointer handling")
+    replace(f,obsolete,"")

@@ -152,3 +152,10 @@ fn relay_choice_uses_measured_path_and_never_manufactures_a_result() {
     assert_eq!(best_relay(Some(231),None,Some(1)),Some(0));
     assert_eq!(best_relay(None,None,Some(0)),None);
 }
+
+#[test]
+fn only_the_pinned_desktop_path_uses_shorter_early_signalling_deadlines() {
+    let deadlines = |eligible| (1..=3).map(|i| signal_wait(i,eligible)).collect::<Vec<_>>();
+    assert_eq!(deadlines(false), vec![3000,6000,9000]);
+    assert_eq!(deadlines(true), vec![1200,2400,9000]);
+}

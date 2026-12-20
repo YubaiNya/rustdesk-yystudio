@@ -133,3 +133,13 @@ pub(crate) fn best_relay(a: Option<u32>, b: Option<u32>, last: Option<usize>) ->
         }
     }
 }
+
+/// Retry on the same signalling connection; keep the final long recovery
+/// window, the original retry count and the deadlines of unrelated servers.
+pub(crate) fn signal_wait(attempt: u64, eligible: bool) -> u64 {
+    match (eligible, attempt) {
+        (true, 1) => 1200,
+        (true, 2) => 2400,
+        _ => attempt.saturating_mul(3000),
+    }
+}

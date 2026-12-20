@@ -7,7 +7,7 @@ const ID_SERVER: &str = @@YL_ID@@;
 const PUBLIC_KEY: &str = @@YL_KEY@@;
 const RELAYS: [&str; 2] = ["101.43.113.228:21117", "38.189.54.211:21117"];
 
-fn our_service(host: &str, key: &str) -> bool {
+pub(super) fn our_service(host: &str, key: &str) -> bool {
     key == PUBLIC_KEY
         && check_port(host, RENDEZVOUS_PORT) == ID_SERVER
         && check_port(&Config::get_option("custom-rendezvous-server"), RENDEZVOUS_PORT) == ID_SERVER

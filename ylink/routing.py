@@ -66,3 +66,11 @@ def apply(root, replace, after, profile):
     replace(c,'''                            "WebRTC secure failed ({}); relay fallback also failed: {}",
                             e,''','''                            "{} secure failed ({}); relay fallback also failed: {}",
                             typ, e,''')
+
+    replace(c,"""        'punch_attempts: for i in 1..=3 {""","""        let ylink_signal = conn_type == ConnType::DEFAULT_CONN
+            && !carries_offer && !legacy_secure && udp_nat_port == 0
+            && ylink_route::our_service(&rendezvous_server, &key);
+        'punch_attempts: for i in 1..=3 {""")
+    replace(c,"""            let attempt_deadline = Instant::now() + Duration::from_millis((i * 3000) as u64);""",
+            """            let attempt_deadline = Instant::now()
+                + Duration::from_millis(crate::ylink::signal_wait(i as u64, ylink_signal));""")
