@@ -1,12 +1,12 @@
 'use strict';
 const repo = 'https://github.com/YubaiNya/rustdesk-yystudio';
 const appStore = 'https://apps.apple.com/app/id1581225015';
-const osNames = {windows:'Windows',macos:'macOS',linux:'Linux',android:'Android',ios:'iOS / iPadOS'};
+const osNames = {windows:'Windows',android:'Android',macos:'macOS',linux:'Linux',ios:'iOS / iPadOS'};
 const notes = {
   windows:'EXE 可直接运行，MSI 用于安装。无商业代码签名。',
   macos:'请选择 Mac 的芯片类型。此版本未经 Apple 公证。',
   linux:'Debian / Ubuntu 选 DEB，Fedora 或 openSUSE 选对应 RPM。',
-  android:'新款手机通常用 ARM64。使用 YYStudio 独立签名。',
+  android:'新款手机通常用 ARM64。沿用原 Android 发布签名。',
   ios:'定制 IPA 需要自行签名。App Store 原版需手动设置服务器。'
 };
 const $ = selector => document.querySelector(selector);
@@ -72,36 +72,42 @@ function description(a) {
     ({aarch64:'ARM64',x86_64:'x64',armv7:'ARMv7'})[a.arch];
   return arch+' · '+(a.format==='suse.rpm'?'openSUSE RPM':a.format.toUpperCase());
 }
-function validate(d) {
+function validate(d,platforms) {
   if(!/^\d+\.\d+\.\d+$/.test(d.version)||d.app!=='rustdesk'||d.release_id!==d.version || !Array.isArray(d.artifacts))throw Error('manifest');
   for(const a of d.artifacts) {
     if(!/^[a-zA-Z0-9._-]+$/.test(a.file_name)||!a.file_name.startsWith('rustdesk-'+d.version+'-')||
       !/^[0-9a-f]{64}$/.test(a.sha256)||a.size<=0||
       a.url!==repo+'/releases/download/'+d.version+'/'+a.file_name)throw Error('asset');
   }
-  if(!Object.keys(osNames).every(id=>d.artifacts.some(a=>a.platform===id)))throw Error('platform');
+  if(!platforms.every(id=>d.artifacts.some(a=>a.platform===id)))throw Error('platform');
 }
 function primary(a) {
   const button=$('#mainbtn');
   button.href=a.url;
   button.rel='noreferrer';
   button.replaceChildren(icon('get'),'下载 '+osNames[a.platform]+' 版');
-  $('#hint').textContent=description(a)+'　·　'+size(a)+'　·　非官方定制版';
+  $('#hint').textContent=description(a)+'　·　'+size(a)+'　·　基于 RustDesk';
 }
 function size(a){return (a.size/1048576).toFixed(1)+' MB'}
-function render(data,detected) {
-  validate(data);
-  $('#version').textContent='YYSTUDIO　/　v'+data.version;
-  $('#notice').textContent='';
+function render(legacy,detected,active) {
+  validate(legacy,Object.keys(osNames));
+  const current=['windows','android'];
+  if(active)validate(active,[...current,'source']);
+  const data=active||legacy;
+  const prefix=active?'ylink/':'';
+  $('#version').textContent=(active?'YLINK':'YYSTUDIO')+'　/　v'+data.version;
+  $('#notice').textContent=active?'':'YLink 新版暂不可用，以下是已验证的旧版。';
   for(const [os,title] of Object.entries(osNames)) {
     const row=el('div','','row');
     row.id='os-'+os;
     const label=el('div','','os');
     const text=el('div');
-    text.append(el('strong',title),el('p',notes[os]));
+    const release=active && current.includes(os)?active:legacy;
+    const labelVersion=(release===active?'YLink ':'旧版 ') + release.version;
+    text.append(el('strong',title),el('p',labelVersion+' · '+notes[os]));
     label.append(icon(os),text);
     const tools=el('div','','tools');
-    const list=data.artifacts.filter(a=>a.platform===os);
+    const list=release.artifacts.filter(a=>a.platform===os);
     if(os==='ios') {
       const store=link('App Store 原版',appStore);
       store.append(' ',icon('arrow'));
@@ -116,7 +122,7 @@ function render(data,detected) {
     pick.setAttribute('aria-label',title+' 安装包');
     const suggested=detected.os===os && detected.arch ? detected.arch :
       ['macos','android'].includes(os)?'aarch64':'x86_64';
-    const preference=['exe','dmg','deb','apk','msi','rpm','suse.rpm'];
+    const preference=['msi','dmg','deb','apk','exe','rpm','suse.rpm'];
     list.sort((a,b)=>Number(b.arch===suggested)-Number(a.arch===suggested)||
         a.arch.localeCompare(b.arch)||preference.indexOf(a.format)-preference.indexOf(b.format));
     list.forEach(a=>pick.add(new Option(description(a),a.file_name)));
@@ -147,7 +153,8 @@ function render(data,detected) {
   const source=data.artifacts.find(a=>a.platform==='source');
   if(source)$('#links').append(link('完整源码',source.url));
   $('#links').append(link('SHA-256 清单',repo+'/releases/download/'+data.version+'/SHA256SUMS'),
-                     link('签名清单','rustdesk-update.json'),link('签名文件','rustdesk-update.json.sig'),
+                     link('签名清单',prefix+'rustdesk-update.json'),link('签名文件',prefix+'rustdesk-update.json.sig'),
+                     link('旧版文件和校验值',repo+'/releases/tag/'+legacy.version),
                      link('Linux 自动更新说明',repo+'#linux-updates'));
 }
 async function json(path) {
@@ -158,7 +165,10 @@ async function json(path) {
 json('profile.json').then(showConfig).catch(()=>{$('#config').textContent='暂时无法读取配置，请稍后重试。'});
 async function init() {
   try {
-    const [data,detected]=await Promise.all([json('rustdesk-update.json'),system()]);
+    const [data,detected,active]=await Promise.all([
+      json('rustdesk-update.json'),system(),
+      json('ylink/rustdesk-update.json').catch(()=>null)
+    ]);
     if(data.pending) {
       $('#notice').replaceChildren('首个定制发行版还在构建。校验通过后，这里将提供安装包。 ',link('查看构建进度',repo+'/actions/workflows/build.yml'));
       $('#version').textContent='YYSTUDIO　/　正在构建';
@@ -168,7 +178,7 @@ async function init() {
       setTimeout(init,60000);
       return;
     }
-    render(data,detected);
+    render(data,detected,active);
   } catch {
     $('#notice').replaceChildren('暂时无法读取已验证的下载列表。 ',link('前往 GitHub 发布页',repo+'/releases'));
   }

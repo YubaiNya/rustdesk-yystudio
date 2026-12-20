@@ -1,7 +1,7 @@
-name: Verify and publish YYStudio
+name: Verify and publish YLink
 on:
   workflow_run:
-    workflows: ["Build YYStudio clients"]
+    workflows: ["Build YLink for Windows and Android"]
     branches: [main]
     types: [completed]
   workflow_dispatch:

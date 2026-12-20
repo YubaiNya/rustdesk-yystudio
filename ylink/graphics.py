@@ -75,3 +75,97 @@ def apply(root, replace, after, profile):
                 password: password,
                 isSharedPassword: isSharedPassword,
                 forceRelay: forceRelay),""")
+
+    # Android sends each completed tap. Windows performs double-click recognition.
+    # Don't compete with the long-press, drag or overlapping two-finger gestures.
+    f="flutter/lib/common/widgets/remote_input.dart"
+    after(f,"  makeGestures(BuildContext context) {",
+          "\n    final quickClick = isAndroid && ffiModel.isPeerWindows && !widget.isCamera;")
+    replace(f,"      DoubleTapGestureRecognizer:", "      if (!quickClick) DoubleTapGestureRecognizer:")
+    replace(f,"                ..onHoldDragStart = onHoldDragStart",
+            "                ..ylinkQuick = quickClick\n                ..onHoldDragStart = onHoldDragStart")
+    replace(f,"          ..onDoubleFinerTap = onDoubleFinerTap",
+            "          ..ylinkQuick = quickClick\n          ..onDoubleFinerTap = onDoubleFinerTap")
+    f="flutter/lib/common/widgets/gestures.dart"
+    for kind in ("HoldTapMove","DoubleFinerTap"):
+        after(f,"class "+kind+"GestureRecognizer extends GestureRecognizer {",
+              "\n  bool ylinkQuick = false;")
+    replace(f,"""    _startFirstTapUpTimer();
+    GestureBinding.instance.gestureArena.hold(tracker.pointer);""","""    _startFirstTapUpTimer();
+    if (!ylinkQuick) GestureBinding.instance.gestureArena.hold(tracker.pointer);""")
+    replace(f,"""    _trackers.remove(tracker.pointer);
+    _firstTap = tracker;""","""    _trackers.remove(tracker.pointer);
+    // Keep only a possible drag origin. Release this tap to the normal recognizer.
+    if (ylinkQuick) tracker.entry.resolve(GestureDisposition.rejected);
+    _firstTap = tracker;""")
+    replace(f,"""    _startSecondTapDownTimer();
+    GestureBinding.instance.gestureArena.hold(tracker.pointer);""","""    _startSecondTapDownTimer();
+    if (!ylinkQuick) GestureBinding.instance.gestureArena.hold(tracker.pointer);""")
+    after(f,"""        if (event.pointer == _secondTap!.pointer) {""","""
+          if (ylinkQuick) {
+            _stopSecondTapDownTimer();
+            _secondTap = null;
+            _trackers.remove(tracker.pointer);
+            _freezeTracker(tracker);
+            if (_isStart) {
+              _isStart = false;
+              onHoldDragEnd?.call(DragEndDetails());
+            } else {
+              tracker.entry.resolve(GestureDisposition.rejected);
+            }
+            return;
+          }""")
+    replace(f,"""      debugPrint("PointerUpEvent");
+      _upTap.add(tracker.pointer);""","""      if (ylinkQuick && _trackers.length == 1 && _upTap.isEmpty) {
+        // A lone completed tap can no longer be part of an overlapping two-finger tap.
+        _isStart = false;
+        _reset();
+        GestureBinding.instance.gestureArena.release(tracker.pointer);
+        return;
+      }
+      _upTap.add(tracker.pointer);""")
+    replace(f,"""  void addAllowedPointer(PointerDownEvent event) {
+    if (_firstTap != null) {""","""  void addAllowedPointer(PointerDownEvent event) {
+    if (ylinkQuick && _trackers.isNotEmpty) {
+      // A second simultaneous contact belongs to zoom or right-click.
+      _reset();
+      return;
+    }
+    if (_firstTap != null) {""")
+    replace(f,"""      _firstTap = null;
+      _reject(tracker);
+      GestureBinding.instance.gestureArena.release(tracker.pointer);""","""      _firstTap = null;
+      if (!ylinkQuick) {
+        _reject(tracker);
+        GestureBinding.instance.gestureArena.release(tracker.pointer);
+      }""")
+    replace(f,"    if (onHoldDragCancel != null) {",
+            "    if (onHoldDragCancel != null && (!ylinkQuick || _isStart)) {")
+    replace(f,"""      tracker = _firstTap;
+    }
+    // If tracker is still null, we rejected ourselves already
+    if (tracker != null) {
+      _reject(tracker);
+    }
+  }
+
+  void _resolve()""","""      if (!ylinkQuick) tracker = _firstTap;
+    }
+    // If tracker is still null, we rejected ourselves already
+    if (tracker != null) {
+      _reject(tracker);
+    }
+  }
+
+  void _resolve()""")
+    replace(f,"""  void _reset() {
+    _isStart = false;
+    // debugPrint("reset");""","""  void _reset() {
+    if (ylinkQuick && _isStart) _checkCancel();
+    _isStart = false;
+    // debugPrint("reset");""")
+    replace("flutter/lib/common/widgets/remote_input.dart",
+            "                ..onHoldDragCancel = onHoldDragCancel",
+            """                ..onHoldDragCancel = quickClick
+                    ? () { onHoldDragEnd(DragEndDetails()); }
+                    : onHoldDragCancel""")

@@ -1,14 +1,22 @@
-# YYStudio 远程桌面
+# YLink 远程桌面
 
 [下载客户端](https://desk.yystudio.com.cn/download/) · [发布记录](https://github.com/YubaiNya/rustdesk-yystudio/releases) · [构建状态](https://github.com/YubaiNya/rustdesk-yystudio/actions/workflows/build.yml) · [许可与归属](NOTICE.md)
 
 这是独立维护的 RustDesk 源码定制版。安装包内置 YYStudio 的 ID 服务器、API 地址和服务器公钥。新安装默认使用这套服务器，已有用户设置优先。控制端与被控端应使用相同的服务器配置。中继留空，由服务器下发。客户端不含个人账号、密码、私网凭据或服务器私钥。
 
+## Windows 和 Android
+
+当前开发与发布范围仅限 Windows 和 Android。首次从 YYStudio 升级到 YLink 请从下载页安装，保留原应用数据。Windows 建议使用 MSI，Android 沿用原应用标识和签名。macOS、Linux 与 iOS 的下载和更新清单保留在 1.5.6。
+
+两端都用 YLink 时，加密桌面会话可以根据收到的视频帧和解码队列情况控制发送速度。只有尚未发送的连续鼠标悬停坐标会合并。Android 操作 Windows 时，单指点击在抬手时交给 Windows 判断单双击。
+
+保留原有 P2P 优先、代理和显式中继设置。仅当使用内置服务且没有指定中继时，被控端才会用临时回环消息比较两条中继线路。测试覆盖被控端到中继的往返时间，无法代表另一端网络。握手失败时会申请新的中继连接并重新验证加密身份。已建立的连接不做无缝换线。临时选择中继不再写入永久设置，旧版已保存的“始终中继”仍由用户管理。
+
 ## 同账号设备
 
 [查看使用和安全说明](account/README.md) · [我的设备](https://desk.yystudio.com.cn/me/remote)
 
-从定制版 1.5.6 开始，已验证的被控设备可以自动进入登录账号的个人地址簿。需要免输固定密码时，由账号本人在网页端绑定验证器并启用，随后各端使用新动态码登录。原固定密码、连接提示和主机本地权限仍生效。
+从定制版 1.5.6 开始，已验证的被控设备可以自动进入登录账号的个人地址簿。需要免输固定密码时，请按账号策略启用，使用动态码的账号需在各端完成验证。原固定密码、连接提示和主机本地权限仍生效。
 
 ## 选择安装包
 
@@ -26,15 +34,15 @@
 
 ## 发布过程
 
-1. [构建工作流](.github/workflows/build.yml) 按小时检查上游最新稳定发布，忽略预发布和回退。定时任务实际触发时间由 GitHub 决定。定制版补丁号在上游基础上加一，Flutter 构建号也加一。每轮固定到解析出的提交，全部平台使用同一份 [源码修改程序](tools/customize.py)。编译任务不持有发行私钥。
+1. [构建工作流](.github/workflows/build.yml) 按小时检查上游最新稳定发布，忽略预发布和回退。定时任务实际触发时间由 GitHub 决定。YLink 在上游补丁号和 Flutter 构建号的基础上各加二。每轮固定到解析出的提交，两个平台使用同一份 [源码修改程序](tools/customize.py)。编译任务不持有发行私钥。
 2. [发布工作流](.github/workflows/publish.yml) 只接受本仓库主分支的完整成功任务。它检查对应源代码、版本、包头与文件清单，使用独立证书签署 APK，并用 Ed25519 为更新清单签名。最后核对远端文件再发布。安全检查失败时保留线上版。
 3. 下载站每十分钟读取 GitHub 稳定版，通过签名验证并核对所有包后，原子切换版本清单。安装包由 GitHub Releases 提供。服务器仅保存公开的更新资料。发布前的预览页面不提供未验证的文件。
-4. Windows 和 macOS 使用定制版的更新地址及独立签名公钥，保留上游元数据签名和文件校验。自动安装不可用时可从下载页手动更新。个人设置和应用数据请在升级前自行备份。
+4. YLink 使用单独的更新地址及独立签名公钥，保留上游元数据签名和文件校验。自动安装不可用时可从下载页手动更新。个人设置和应用数据请在升级前自行备份。
 
 [GitHub 的定时任务说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) 提醒，公开仓库长期无活动可能暂停定时任务。维护人员可在 Actions 中重新启用并运行。若上游更换依赖、构建接口或配置结构，请检查失败步骤，修正后手动触发构建。故障期间自动更新保持在上一个发布版。
 
 <a id="linux-updates"></a>
-## Linux 自动更新
+## Linux 自动更新（旧版通道）
 
 在已安装 YYStudio 版 RustDesk 的 Linux 桌面上可选启用。适用于使用 systemd、Python 3、python3-cryptography、curl、dpkg 或 rpm 的系统。升级会更换本机已安装的 rustdesk 软件包，可能打断会话，建议在无人使用的维护窗口运行。不要在仅运行 hbbs/hbbr 的服务器上安装这个客户端更新任务。
 

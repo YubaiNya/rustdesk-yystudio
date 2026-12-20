@@ -28,8 +28,7 @@ def api(path):
  return json.loads(execute('gh','api','repos/'+path,env={'GH_TOKEN':os.environ['GH_TOKEN']}))
 
 def can_release(v,event):
- # The first release that adds a new authentication mode needs a live test
- # of the finished artifacts before the normal signing job may proceed.
+ # Live acceptance is required for the initial account and YLink rollouts.
  return v not in ('1.5.6','1.5.7') or event=='workflow_dispatch'
 
 def validate_run():

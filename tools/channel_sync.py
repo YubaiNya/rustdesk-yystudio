@@ -18,6 +18,11 @@ EXPECTED={(p,a,f) for p,arches,exts in [
  ('ios',('aarch64',),('ipa',)), ('source',('all',),('tar.gz',))
 ] for a in arches for f in exts}
 
+YLINK={(platform,arch,fmt) for platform,arch,fmt in EXPECTED if platform in ('windows','android','source')}
+
+def matrix(v):
+ return YLINK if semver(v)>=(1,5,7) else EXPECTED
+
 def require(ok,reason):
  if not ok:raise ValueError(reason)
 
@@ -53,7 +58,7 @@ def validate(profile,body,signature,release):
  found=set()
  for a in manifest['artifacts']:
   ident=(a['platform'],a['arch'],a['format'])
-  require(ident in EXPECTED and ident not in found,'unexpected or duplicate asset')
+  require(ident in matrix(v) and ident not in found,'unexpected or duplicate asset')
   found.add(ident)
   name=a['file_name']
   require(re.fullmatch('[a-zA-Z0-9_-][a-zA-Z0-9_.-]{3,150}',name) and name.startswith('rustdesk-'+v+'-')
@@ -62,11 +67,11 @@ def validate(profile,body,signature,release):
   require(a['url']==ORIGIN+'download/'+v+'/'+name==f['browser_download_url'],'unexpected package origin')
   require(1000000<=a['size']==f['size']<900000000 and re.fullmatch('[0-9a-f]{64}',a['sha256']),'size or checksum missing')
   if f.get('digest'):require(f['digest']=='sha256:'+a['sha256'],'package digest mismatch')
- require(found==EXPECTED and len({a['file_name'] for a in manifest['artifacts']})==len(found),'missing package')
+ require(found==matrix(v) and len({a['file_name'] for a in manifest['artifacts']})==len(found),'missing package')
  return v
 
 def commit(out,version,body,signature):
- live=out/'current'
+ live=out/('ylink' if matrix(version)==YLINK else 'current')
  folder=Path(tempfile.mkdtemp(prefix='release-',dir=out))
  old=live.resolve() if live.is_symlink() else None
  tmp=out/('next-'+folder.name)
@@ -109,13 +114,18 @@ def sync(profile,out):
  release=json.loads(raw)
  version=release['tag_name']
  new=semver(version)
- path=out/'current'/NAME
+ # An original client still points to current. A two-platform release
+ # cannot replace the metadata used by the three paused platforms.
+ active=out/'ylink'/NAME
+ if active.is_file():
+  require(semver(json.loads(active.read_bytes())['version'])<=new,'release rollback refused')
+ path=out/('ylink' if matrix(version)==YLINK else 'current')/NAME
  if path.is_file():
   current=json.loads(path.read_bytes()).get('version')
   if current:
    require(semver(current)<=new,'release rollback refused')
    if current==version:
-    validate(profile,path.read_bytes(),(out/'current'/(NAME+'.sig')).read_bytes(),release)
+    validate(profile,path.read_bytes(),(path.parent/(NAME+'.sig')).read_bytes(),release)
     print('Verified active release',version);return
  prefix=ORIGIN+'download/'+version+'/'
  try:

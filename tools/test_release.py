@@ -18,7 +18,8 @@ class ReleaseChecks(unittest.TestCase):
   profile={**publish.profile,'signing':k.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw).hex()}
   env={'VERSION':'1.5.5','YY_UPDATE_SEED':base64.b64encode(k.private_bytes(Encoding.Raw,PrivateFormat.Raw,NoEncryption())).decode()}
   with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,env), patch.object(publish,'profile',profile), patch.object(publish,'dest',Path(folder)):
-   self.assertEqual(sync.EXPECTED,{(p,a,f) for p in publish.expected for a in publish.expected[p] for f in publish.extensions[p]}|{('source','all','tar.gz')})
+   self.assertEqual(sync.YLINK,{(p,a,f) for p in publish.expected for a in publish.expected[p] for f in publish.extensions[p]}|{('source','all','tar.gz')})
+   self.assertEqual(len(sync.YLINK),8)
    for platform,arch,fmt in sync.EXPECTED:
     label={'source':'yystudio-source','ios':'ios-aarch64-unsigned','android':'android-'+arch}.get(platform,arch)
     (publish.dest/('rustdesk-1.5.5-'+label+'.'+fmt)).write_bytes(b'sample'*170000)
@@ -37,4 +38,19 @@ class ReleaseChecks(unittest.TestCase):
      self.assertEqual(f['sha256'],publish.digest(publish.dest/f['file_name']))
    with self.assertRaises(InvalidSignature):
     upgrade.select(body+b'\n',signature,profile,'deb','x86_64')
+ def test_ylink_manifest(self):
+  k=Ed25519PrivateKey.generate()
+  profile={**publish.profile,'signing':k.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw).hex()}
+  env={'VERSION':'1.5.7','YY_UPDATE_SEED':base64.b64encode(k.private_bytes(Encoding.Raw,PrivateFormat.Raw,NoEncryption())).decode()}
+  with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,env), patch.object(publish,'profile',profile), patch.object(publish,'dest',Path(folder)):
+   for platform,arch,fmt in sync.YLINK:
+    label={'source':'yystudio-source','android':'android-'+arch}.get(platform,arch)
+    (publish.dest/('rustdesk-1.5.7-'+label+'.'+fmt)).write_bytes(b'sample'*170000)
+   publish.manifest()
+   body=(publish.dest/sync.NAME).read_bytes()
+   sig=(publish.dest/(sync.NAME+'.sig')).read_bytes()
+   assets=[dict(name=a['file_name'],digest='sha256:'+a['sha256'],state='uploaded',size=a['size'],browser_download_url=a['url']) for a in json.loads(body)['artifacts']]
+   assets.extend(dict(name=n,state='uploaded') for n in [sync.NAME,sync.NAME+'.sig','SHA256SUMS'])
+   release=dict(tag_name='1.5.7',draft=False,prerelease=False,assets=assets)
+   self.assertEqual(sync.validate(profile,body,sig,release),'1.5.7')
 if __name__=='__main__':unittest.main()

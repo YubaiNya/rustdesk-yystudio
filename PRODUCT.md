@@ -1,4 +1,4 @@
-# YYStudio 远程桌面
+# YLink 远程桌面
 
 ## Platform
 

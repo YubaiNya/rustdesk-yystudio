@@ -45,6 +45,10 @@ class Overlay(unittest.TestCase):
 
     def test_timing_and_input(self):
         io=read("src/client/io_loop.rs")
+        wiring=read("flutter/lib/common/widgets/remote_input.dart")
+        self.assertIn("isAndroid && ffiModel.isPeerWindows", wiring)
+        self.assertIn("if (!quickClick)", wiring)
+        self.assertEqual(wiring.count("..ylinkQuick = quickClick"),2)
         self.assertIn("ylink_hover.drain(",io)
         self.assertNotIn("sleep(Duration(milliseconds: 10))",read("flutter/lib/models/input_model.dart"))
         self.assertIn("ylink::present(",read("src/client.rs"))

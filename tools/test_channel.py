@@ -6,19 +6,19 @@ from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 from cryptography.exceptions import InvalidSignature
 import channel_sync as c
 
-def case():
+def case(matrix=None,v='1.5.5'):
  key=Ed25519PrivateKey.generate()
  profile={'repository':c.REPO,'signing':key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw).hex()}
  files=[]
- for i,(platform,arch,fmt) in enumerate(sorted(c.EXPECTED)):
-  name='rustdesk-1.5.5-'+platform+'-'+arch+'.'+fmt
-  files.append(dict(platform=platform,arch=arch,format=fmt,file_name=name,url=c.ORIGIN+'download/1.5.5/'+name,
+ for i,(platform,arch,fmt) in enumerate(sorted(c.EXPECTED if matrix is None else matrix)):
+  name='rustdesk-'+v+'-'+platform+'-'+arch+'.'+fmt
+  files.append(dict(platform=platform,arch=arch,format=fmt,file_name=name,url=c.ORIGIN+'download/'+v+'/'+name,
                     sha256=hashlib.sha256(name.encode()).hexdigest(),size=24516673+i*204800))
- doc=dict(app='rustdesk',package_id='rustdesk',version='1.5.5',release_id='1.5.5',signature_key_id=c.KEY_ID,schema_version=1,artifacts=files)
+ doc=dict(app='rustdesk',package_id='rustdesk',version=v,release_id=v,signature_key_id=c.KEY_ID,schema_version=1,artifacts=files)
  sign=lambda data:json.dumps(dict(key_id=c.KEY_ID,schema_version=1,algorithm='ed25519',signature=base64.b64encode(key.sign(c.CONTEXT+data)).decode())).encode()
  assets=[dict(name=a['file_name'],digest='sha256:'+a['sha256'],state='uploaded',size=a['size'],browser_download_url=a['url']) for a in files]
  assets.extend(dict(name=n,state='uploaded') for n in [c.NAME,c.NAME+'.sig','SHA256SUMS'])
- release=dict(tag_name='1.5.5',draft=False,prerelease=False,assets=assets)
+ release=dict(tag_name=v,draft=False,prerelease=False,assets=assets)
  return doc,profile,sign,release
 
 class Channel(unittest.TestCase):
@@ -28,6 +28,33 @@ class Channel(unittest.TestCase):
   self.sig=self.sign(self.msg)
  def test_valid(self):
   self.assertEqual(c.validate(self.profile,self.msg,self.sig,self.rel),'1.5.5')
+ def test_ylink_split_release(self):
+  matrix={i for i in c.EXPECTED if i[0] in ('windows','android','source')}
+  doc,profile,sign,rel=case(matrix,'1.5.7')
+  body=json.dumps(doc).encode()
+  self.assertEqual(c.validate(profile,body,sign(body),rel),'1.5.7')
+  for item in matrix:
+   bad,pk,fn,r=case(matrix-{item},'1.5.7')
+   raw=json.dumps(bad).encode()
+   with self.assertRaises(ValueError):c.validate(pk,raw,fn(raw),r)
+ def test_no_partial_legacy_release(self):
+  matrix={i for i in c.EXPECTED if i[0] in ('windows','android','source')}
+  d,pk,fn,r=case(matrix,'1.5.6')
+  b=json.dumps(d).encode()
+  with self.assertRaises(ValueError):c.validate(pk,b,fn(b),r)
+ @unittest.skipUnless(os.name=='posix','Production symlink tests run on Linux')
+ def test_split_preserves_legacy(self):
+  matrix={i for i in c.EXPECTED if i[0] in ('windows','android','source')}
+  doc,pk,sign,rel=case(matrix,'1.5.7')
+  body=json.dumps(doc).encode()
+  with tempfile.TemporaryDirectory() as d,patch.object(c,'get',side_effect=[json.dumps(rel).encode(),body,sign(body)]):
+   dst=Path(d)
+   c.commit(dst,'1.5.5',self.msg,self.sig)
+   c.sync(pk,dst)
+   self.assertEqual((dst/'current'/c.NAME).read_bytes(),self.msg)
+   self.assertEqual((dst/'ylink'/c.NAME).read_bytes(),body)
+   with patch.object(c,'get',return_value=json.dumps(self.rel).encode()),self.assertRaises(ValueError):
+    c.sync(self.profile,dst)
  def test_invalid_signature(self):
   with self.assertRaises(InvalidSignature):c.validate(self.profile,self.msg+b' ',self.sig,self.rel)
  def test_incomplete(self):

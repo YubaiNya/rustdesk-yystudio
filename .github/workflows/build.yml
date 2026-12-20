@@ -1,5 +1,5 @@
 # Adapted from rustdesk/rustdesk 1.5.5. See LICENSE and NOTICE.md.
-name: Build YYStudio clients
+name: Build YLink for Windows and Android
 'on':
   workflow_dispatch: null
   schedule:
@@ -16,7 +16,7 @@ name: Build YYStudio clients
 permissions:
   contents: read
 concurrency:
-  group: yystudio-build-${{ github.ref_name }}
+  group: ylink-build-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   stable:

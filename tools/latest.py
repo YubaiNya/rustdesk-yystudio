@@ -23,6 +23,12 @@ def check():
  if os.environ.get('GITHUB_EVENT_NAME')=='schedule' and do_build:
   prev=get(repo+'/actions/workflows/build.yml/runs?per_page=80')['workflow_runs']
   for run in prev:
+   if (v=='1.5.7' and str(run['id'])!=os.environ['GITHUB_RUN_ID'] and
+       run['head_sha']==os.environ['GITHUB_SHA'] and run['conclusion']=='success'
+       and run['event'] in ('push','workflow_dispatch')):
+    print('The YLink acceptance build already exists.')
+    do_build=False
+    break
    if str(run['id'])==os.environ['GITHUB_RUN_ID'] or run['conclusion'] not in ('failure','timed_out'):continue
    if run['created_at']>stable['published_at'] and run['head_sha']==os.environ['GITHUB_SHA']:
     print('A previous build needs review. Re-run manually after correcting the issue.')

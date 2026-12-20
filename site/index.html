@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="theme-color" content="#0a2045">
-<meta name="description" content="下载 YYStudio 自托管远程桌面客户端。适用于 Windows、macOS、Linux、Android 和 iOS。">
-<title>下载远程桌面 · YYStudio</title>
+<meta name="description" content="下载 YLink 自托管远程桌面，适用于 Windows 和 Android。保留 macOS、Linux 和 iOS 的旧版下载。">
+<title>下载 YLink 远程桌面</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="desk.css">
-<script src="desk.js" defer></script>
+<script src="desk.js?v=ylink1" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
@@ -20,33 +20,34 @@
 <symbol id="ios" viewBox="0 0 24 24"><rect x="5" y="1.6" width="14" height="20.8" rx="3"/><path d="M10 5h4m-4 14h4"/></symbol>
 </svg>
 <header><div class="wrap nav">
-<a href="./" class="brand"><img src="mark.svg" width="34" height="34" alt="">YYStudio<span>远程桌面</span></a>
+<a href="./" class="brand"><img src="mark.svg" width="34" height="34" alt="">YLink<span>远程桌面</span></a>
 <nav><a href="#guide">使用说明</a><a href="https://github.com/YubaiNya/rustdesk-yystudio" rel="noreferrer">GitHub <svg><use href="#arrow"/></svg></a></nav>
 </div></header>
 <main>
 <section class="welcome"><div class="wrap intro">
 <div class="copy">
-<div id="version" class="version" aria-live="polite">YYSTUDIO &nbsp; / &nbsp; RUSTDESK</div>
-<h1>下载远程桌面</h1>
+<div id="version" class="version" aria-live="polite">YLINK &nbsp; / &nbsp; RUSTDESK</div>
+<h1>下载 YLink</h1>
 <p>默认连接 <b>desk.yystudio.com.cn</b>，免填参数。</p>
 <a class="mainbtn" id="mainbtn" href="#platforms">选择操作系统</a>
 <div id="hint" class="hint">基于 RustDesk 开源项目的非官方定制版</div>
 </div><img class="art" src="screens.svg" width="520" height="370" alt="">
 </div></section>
 <section class="wrap packages" id="platforms">
-<div class="heading"><h2>所有平台</h2><a href="https://github.com/YubaiNya/rustdesk-yystudio/releases" rel="noreferrer">历史版本 <svg><use href="#arrow"/></svg></a></div>
+<div class="heading"><h2>选择安装包</h2><a href="https://github.com/YubaiNya/rustdesk-yystudio/releases" rel="noreferrer">历史版本 <svg><use href="#arrow"/></svg></a></div>
 <div id="notice" role="status">正在核对最新版本…</div>
 <div id="rows"></div>
 <noscript>请启用 JavaScript 选择平台，或前往<a href="https://github.com/YubaiNya/rustdesk-yystudio/releases">发布页面</a>下载。</noscript>
 <div class="links" id="links"></div>
 </section>
 <section class="wrap guide" id="guide"><h2>使用说明</h2>
+<details><summary>如何升级到 YLink？</summary><p>Windows 和 Android 首次从 YYStudio 升级时，请在本页下载新版，直接覆盖安装。Windows 建议选 MSI，Android 手机一般选 ARM64。保留原客户端配置和应用数据。原有 macOS、Linux 和 iOS 版本仍可下载。</p></details>
 <details><summary>第一次连接，需要做什么？</summary><p>在两台设备上安装对应的客户端。打开被控端，确认状态显示就绪，在控制端输入对方的设备 ID，再由对方确认连接或输入设备访问密码。请只连接你有权访问的设备。</p><p>已有安装保留手动设置。若发现仍连接其他服务器，可在设置 → 网络检查下方参数。</p><div id="config"></div></details>
 <details><summary>怎样同步通讯录？</summary><p>从 YYStudio 1.5.6 起，在两台设备上登录同一账号，完成身份校验的被控设备会自动加入个人地址簿。旧版仍需手动添加 ID。可在<a href="/me/remote">我的设备</a>查看或解除绑定。</p></details>
-<details><summary>同账号连接时，怎样免输固定密码？</summary><p>仅限自己的设备。先在<a href="/me/two-factor">账号安全页</a>绑定验证器，然后到<a href="/me/remote">我的设备</a>开启同账号免密远控，再用动态码重新登录两端。被控电脑要保留独立固定密码、密码验证和连接提示。旧会话不会自动获得权限。丢失设备时请立即解除绑定。</p></details>
+<details><summary>同账号连接时，怎样免输固定密码？</summary><p>仅限自己的设备。请到<a href="/me/remote">我的设备</a>检查账号授权。登录验证方式由账号安全策略决定。开启动态码的账号需要在两端完成验证。被控电脑要保留独立固定密码、密码验证和连接提示。旧会话不会自动获得权限。丢失设备时请立即解除绑定。</p></details>
 <details><summary>安装和自动更新有哪些限制？</summary><p>首次安装前请核对系统架构与 SHA-256。Windows 暂无商业发行证书，macOS 采用本地签名且未通过 Apple 公证。请遵守设备安全策略。桌面端在支持的安装模式下使用独立签名的定制版更新，系统仍可能要求确认。</p><p>Android 使用独立签名，升级时保留同一应用。Linux 可按「Linux 自动更新说明」启用定时升级。移动设备安装新版本时按系统提示操作。iOS 下载的是待签名构建，不能直接安装，日常使用可从 App Store 获取官方版并手动配置。</p></details>
 <details><summary>如何确认文件来自此发布？</summary><p>在下载列表选择具体文件，点「复制校验值」复制 SHA-256。Windows 可使用 Get-FileHash，macOS 可使用 shasum -a 256，Linux 可使用 sha256sum。若与发布清单不符，请停止安装。版本清单使用独立的 Ed25519 密钥签名。</p></details>
 </section>
 </main>
-<footer><div class="wrap foot"><span>YYStudio · 基于 RustDesk 的独立构建</span><a href="https://github.com/YubaiNya/rustdesk-yystudio/blob/main/LICENSE">AGPL-3.0</a></div></footer>
+<footer><div class="wrap foot"><span>YLink · 基于 RustDesk 的独立构建</span><a href="https://github.com/YubaiNya/rustdesk-yystudio/blob/main/LICENSE">AGPL-3.0</a></div></footer>
 </body></html>
