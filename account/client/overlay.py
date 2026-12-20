@@ -8,12 +8,12 @@ def apply(root, edit, profile):
     manifest=(root/'Cargo.toml').read_text(encoding="utf-8")
     original=re.search(r'(?m)^version = "(\d+\.\d+\.\d+)"',manifest)[1]
     prefix,patch=original.rsplit('.',1)
-    release=f'{prefix}.{int(patch)+1}'
+    release=f'{prefix}.{int(patch)+2}'
     for name in ('Cargo.toml','libs/portable/Cargo.toml','Cargo.lock'):
         edit(name, f'version = "{original}"', f'version = "{release}"', 2 if name.endswith('.lock') else 1)
     flutter=(root/'flutter/pubspec.yaml').read_text(encoding='utf8')
     code=int(re.search(r'(?m)^version: '+re.escape(original)+r'\+(\d+)',flutter)[1])
-    edit('flutter/pubspec.yaml', f'version: {original}+{code}', f'version: {release}+{code+1}',1)
+    edit('flutter/pubspec.yaml', f'version: {original}+{code}', f'version: {release}+{code+2}',1)
     proto='libs/base/protos/message.proto'
     edit(proto,'  bool trusted_device_v2_supported = 19;', '  bool trusted_device_v2_supported = 19;\n  bytes yy_ticket = 20;',1)
     edit(proto,'message Hash {\n  string salt = 1;', 'message Hash {\n  bytes yy_challenge = 3;\n  string salt = 1;',1)
@@ -80,4 +80,4 @@ def apply(root, edit, profile):
                 }
                 self.try_start_cm(lr.my_id, lr.my_name, self.authorized);
 '''+needle,1)
-    print(f'YYStudio {release}: upstream {original}, account devices v1')
+    print(f'YLink {release}: upstream {original}, account devices v1')

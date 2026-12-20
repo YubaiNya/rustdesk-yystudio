@@ -3,6 +3,10 @@ P=pathlib.Path
 repo=P(__file__).resolve().parents[2]
 original=P(sys.argv.pop(1)).resolve()
 files=['Cargo.toml','Cargo.lock','flutter/pubspec.yaml','flutter/android/app/build.gradle','src/common.rs','src/lib.rs','src/ui_session_interface.rs','src/server/connection.rs','src/client.rs','src/flutter_ffi.rs','libs/base/protos/message.proto','src/update_metadata.rs','src/updater/artifact.rs','flutter/lib/models/user_model.dart','flutter/lib/desktop/pages/desktop_home_page.dart','flutter/lib/mobile/pages/connection_page.dart','libs/portable/Cargo.toml']
+files.extend(['src/rendezvous_mediator.rs','src/flutter.rs','src/client/io_loop.rs',
+ 'flutter/lib/models/input_model.dart','flutter/lib/mobile/pages/remote_page.dart',
+ 'flutter/lib/common.dart','flutter/windows/runner/Runner.rc','flutter/android/app/src/main/AndroidManifest.xml',
+ 'flutter/lib/desktop/widgets/tabbar_widget.dart','flutter/lib/mobile/pages/home_page.dart','flutter/lib/main.dart'])
 class Overlay(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -18,8 +22,8 @@ class Overlay(unittest.TestCase):
  def tearDownClass(cls):cls.tmp.cleanup()
  def read(self,name):return (self.dst/name).read_text(encoding='utf8')
  def test_version(self):
-  self.assertIn('version = "1.5.6"', self.read('Cargo.toml')[:120])
-  self.assertIn('version: 1.5.6+74',self.read('flutter/pubspec.yaml')[:2500])
+  self.assertIn('version = "1.5.7"', self.read('Cargo.toml')[:120])
+  self.assertIn('version: 1.5.7+75',self.read('flutter/pubspec.yaml')[:2500])
  def test_both_ends(self):
   self.assertIn('bytes yy_ticket = 20;', self.read('libs/base/protos/message.proto')[:3500])
   self.assertTrue('yy_account::ticket' in self.read('src/client.rs'))

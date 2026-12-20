@@ -25,9 +25,9 @@ edit(cfg,base+'Default::default();',base+'RwLock::new(HashMap::from([\n        '
 common='src/common.rs'
 edit(common,'["rustdesk", "rustdesk", "releases", "tag",',f'["{owner}", "{repo}", "releases", "tag",',2)
 edit(common,'let (request, url) =\n        hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());',
-     'let url = "'+profile['api']+'/download/update.json".to_owned();',1)
+     'let url = "'+profile['api']+'/download/ylink/update.json".to_owned();',1)
 edit(common,'client.post(&url).json(&request).send().await','client.get(&url).send().await',2)
-edit(common,'https://api.rustdesk.com/version/latest',profile['api']+'/download/update.json')
+edit(common,'https://api.rustdesk.com/version/latest',profile['api']+'/download/ylink/update.json')
 for path in (common,'src/updater/artifact.rs'):
  edit(path,'github.com/rustdesk/rustdesk/releases/',f'github.com/{owner}/{repo}/releases/')
 edit('src/updater/artifact.rs','owner != "rustdesk"',f'owner != "{owner}"',1)
@@ -51,3 +51,4 @@ print('Checked YYStudio defaults, dedicated update origin, Ed25519 key and Andro
 
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parents[1]/'account/client/overlay.py'))['apply'](root,edit,profile)
+runpy.run_path(str(Path(__file__).resolve().parents[1]/'ylink/overlay.py'))['apply'](root,edit,profile)

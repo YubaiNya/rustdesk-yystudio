@@ -90,13 +90,13 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum --check SHA256SUMS
-          notes="YYStudio $VERSION，基于 RustDesk 源码独立构建。新增账号设备登记和可选的同账号远控。启用前请阅读 https://github.com/YubaiNya/rustdesk-yystudio/tree/$GITHUB_SHA/account 。Windows 无商业代码签名，macOS 为本地 ad hoc 签名且未公证，Android 使用独立发布证书，iOS 需要自行签名。对应源码见 yystudio-source.tar.gz。"
+          notes="YLink $VERSION · Windows 和 Android。基于 RustDesk 的独立构建，保留自建服务器、账号和设备授权。新增画面流量控制、鼠标输入合并、直连超时回退与中继测量。Windows 未作商业代码签名，Android 沿用原发布证书。源码见 yystudio-source.tar.gz。其他平台继续使用 1.5.6。"
           # A second carrier for the same two publicly signed files, never the signing keys.
           manifest=$(base64 -w0 rustdesk-update.json)
           signature=$(base64 -w0 rustdesk-update.json.sig)
           printf '%s\n\n<!-- yystudio-manifest-v1 %s %s -->\n' "$notes" "$manifest" "$signature" > "$RUNNER_TEMP/notes.md"
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
-            --title "YYStudio · RustDesk $VERSION" --notes-file "$RUNNER_TEMP/notes.md" ./*
+            --title "YLink · Windows + Android $VERSION" --notes-file "$RUNNER_TEMP/notes.md" ./*
           gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/release-assets.json"
           python3 - "$RUNNER_TEMP/release-assets.json" <<'PY'
           import json,hashlib,pathlib,sys

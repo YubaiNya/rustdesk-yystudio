@@ -13,7 +13,7 @@ def check():
  if not re.fullmatch('[0-9a-f]{40}',ref):raise ValueError('bad ref')
  # YYStudio uses a distinct patch number, preserving monotonic updates.
  prefix,patch=v.rsplit('.',1)
- v=f'{prefix}.{int(patch)+1}'
+ v=f'{prefix}.{int(patch)+2}'
  repo=os.environ['GITHUB_REPOSITORY']
  releases=get(repo+'/releases?per_page=100')
  published=[version(x['tag_name']) for x in releases if not x['draft'] and not x['prerelease']]

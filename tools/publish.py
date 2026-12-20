@@ -8,7 +8,7 @@ app_id='cn.com.yystudio.desk'
 signer_id='yystudio-ed25519-01'
 dest=Path('release')
 raw=Path('raw')
-expected={'windows':['x86_64','aarch64'],'macos':['x86_64','aarch64'],'linux':['x86_64','aarch64'],'android':['aarch64','armv7','x86_64'],'ios':['aarch64']}
+expected={'windows':['x86_64','aarch64'],'android':['aarch64','armv7','x86_64']}
 extensions={'windows':['exe','msi'],'macos':['dmg'],'linux':['deb','rpm','suse.rpm'],'android':['apk'],'ios':['ipa']}
 ctx=b'RustDesk update metadata v1\n'
 
@@ -30,7 +30,7 @@ def api(path):
 def can_release(v,event):
  # The first release that adds a new authentication mode needs a live test
  # of the finished artifacts before the normal signing job may proceed.
- return v!='1.5.6' or event=='workflow_dispatch'
+ return v not in ('1.5.6','1.5.7') or event=='workflow_dispatch'
 
 def validate_run():
  run_id=os.environ['BUILD_ID']
@@ -50,10 +50,10 @@ def validate_run():
  require(re.fullmatch('[0-9a-f]{40}',upd),'unknown upstream commit')
  # YYStudio uses a distinct patch number, preserving monotonic updates.
  prefix,patch=v.rsplit('.',1)
- v=f'{prefix}.{int(patch)+1}'
+ v=f'{prefix}.{int(patch)+2}'
  if not can_release(v,os.environ.get('GITHUB_EVENT_NAME')):
-  print('Waiting for the first account access acceptance test.');return
- if v=='1.5.6':
+  print('Waiting for client acceptance tests.');return
+ if v in ('1.5.6','1.5.7'):
   require(run['head_sha']==os.environ['GITHUB_SHA'],'test and release commits differ')
  if any(x['tag_name']==v and not x['draft'] for x in api(repo+'/releases?per_page=100')):
   print('Already published');return
@@ -71,12 +71,14 @@ def verify_source(version):
   cfg=read('libs/hbb_common/src/config.rs')
   for field in ['id','api','key']:require(profile[field] in cfg,'missing default '+field)
   require('("allow-auto-update".to_owned(), "Y".to_owned())' in cfg,'missing auto update')
-  require(profile['api']+'/download/update.json' in read('src/common.rs'),'wrong update endpoint')
+  require(profile['api']+'/download/ylink/update.json' in read('src/common.rs'),'wrong update endpoint')
   require(', '.join(map(str,bytes.fromhex(profile['signing']))) in read('src/update_metadata.rs'),'update key mismatch')
   require('github.com/'+repo+'/releases/download/' in read('src/updater/artifact.rs'),'wrong download origin')
   require(app_id in read('flutter/android/app/build.gradle'),'Android identity mismatch')
   require('yy_account::ticket' in read('src/client.rs') and 'yy_account::redeem' in read('src/server/connection.rs'),'missing account authentication')
   require('yy_account::signal_token()' in read('src/ui_session_interface.rs'),'incorrect service credential audience')
+  require('YLink' in read('flutter/windows/runner/Runner.rc') and 'android:label="YLink"' in read('flutter/android/app/src/main/AndroidManifest.xml'),'wrong labels')
+  require('ylink_frame_ack' in read('src/client.rs') and 'ylink_flow.ready()' in read('src/server/connection.rs'),'missing flow control')
   require('yyEnroll()' in read('flutter/lib/models/user_model.dart'),'missing device enrollment')
   require('GNU AFFERO GENERAL PUBLIC LICENSE' in read('LICENCE'),'source license missing')
  shutil.copyfile(p,dest/f'rustdesk-{version}-yystudio-source.tar.gz')
